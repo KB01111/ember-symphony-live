@@ -1,0 +1,57 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
+
+  --color-console: #09090b;
+  --color-panel: #101013;
+  --color-panel-raised: #17171c;
+  --color-line: #232329;
+  --color-line-strong: #303039;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-zinc-950 font-sans text-zinc-100 antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: rgb(16 185 129 / 0.35);
+}
+
+/* Slim, unobtrusive scrollbars for dense operator tables. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #3f3f46 transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: #3f3f46;
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Skip-link target used by App's "Skip to runs" landmark link. */
+.skip-link {
+  @apply sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50
+    focus:rounded-md focus:bg-emerald-500 focus:px-3 focus:py-2 focus:text-sm
+    focus:font-medium focus:text-zinc-950 focus:outline-none;
+}

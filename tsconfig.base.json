@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "declaration": true,
+    "sourceMap": true,
+    "paths": {
+      "@symphony/core": ["packages/core/src/index.ts"],
+      "@symphony/tracker-github": ["packages/tracker-github/src/index.ts"],
+      "@symphony/agent-codex": ["packages/agent-codex/src/index.ts"],
+      "@symphony/orchestrator": ["packages/orchestrator/src/index.ts"]
+    }
+  }
+}

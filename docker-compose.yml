@@ -1,0 +1,52 @@
+# Ember Symphony Live — Dokploy Compose deployment.
+#
+# NOTE: single replica mandatory. The scheduler / running-agent registry is
+# in-memory in the app process; Postgres is NOT the scheduler source of truth
+# (sessions + audit only). Do not scale `app` beyond 1 replica.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: symphony
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-symphony-dev-change-me}
+      POSTGRES_DB: symphony
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U symphony -d symphony"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://symphony:${POSTGRES_PASSWORD:-symphony-dev-change-me}@db:5432/symphony
+      PORT: "8080"
+      WORKFLOW_PATH: /app/workflow/WORKFLOW.md
+      WEB_DIST_DIR: /app/apps/web/dist
+      CODEX_HOME: /data/codex
+      SYMPHONY_WORKSPACE_ROOT: /data/workspaces
+      SYMPHONY_GITHUB_TOKEN: ${SYMPHONY_GITHUB_TOKEN:-}
+      GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
+      GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      ALLOWED_GITHUB_LOGINS: ${ALLOWED_GITHUB_LOGINS:-KB01111}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - symphony-workspaces:/data/workspaces
+      - symphony-codex:/data/codex
+      - ./deploy/workflow:/app/workflow:ro
+    ports:
+      # Dokploy Traefik domain will map to this; publishing directly is harmless.
+      - "8080:8080"
+
+volumes:
+  pgdata:
+  symphony-workspaces:
+  symphony-codex:

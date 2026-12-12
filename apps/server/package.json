@@ -1,0 +1,29 @@
+{
+  "name": "@symphony/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@symphony/core": "workspace:*",
+    "@symphony/orchestrator": "workspace:*",
+    "@symphony/tracker-github": "workspace:*",
+    "@symphony/agent-codex": "workspace:*",
+    "effect": "^3.17.0",
+    "@effect/platform-node": "^0.90.0",
+    "drizzle-orm": "^0.44.0",
+    "pg": "^8.16.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0",
+    "@types/node": "^22.0.0",
+    "@types/pg": "^8.11.0"
+  }
+}
