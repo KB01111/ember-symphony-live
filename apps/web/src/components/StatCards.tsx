@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { SymphonyState } from "../api/types";
 import {
@@ -9,6 +10,7 @@ import {
   summarizeRateLimits,
 } from "../lib/utils";
 import { Activity, AlertTriangle, Gauge, RotateCcw, Timer, Zap } from "./icons";
+import { Badge } from "./ui/badge";
 import { Card, CardContent } from "./ui/card";
 
 interface StatCardProps {
@@ -17,18 +19,23 @@ interface StatCardProps {
   hint?: string;
   icon: LucideIcon;
   iconClassName: string;
+  /** Small status pill beside the label, e.g. a live dot for the running count. */
+  badge?: ReactNode;
   /** Accessible description of the value (defaults to the visible value). */
   ariaLabel?: string;
 }
 
-function StatCard({ label, value, hint, icon: Icon, iconClassName, ariaLabel }: StatCardProps) {
+function StatCard({ label, value, hint, icon: Icon, iconClassName, badge, ariaLabel }: StatCardProps) {
   return (
     <Card>
       <CardContent className="flex items-start justify-between gap-3 p-4 pt-4">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
-            {label}
-          </p>
+          <div className="flex items-center gap-2">
+            <p className="text-[11px] font-semibold tracking-wider text-zinc-400 uppercase">
+              {label}
+            </p>
+            {badge}
+          </div>
           <p
             className="mt-1.5 truncate font-mono text-2xl font-semibold tracking-tight text-zinc-50 tabular-nums"
             aria-label={ariaLabel}
@@ -102,6 +109,17 @@ export function StatCards({ state }: { state: SymphonyState }) {
           hint="active agent sessions"
           icon={Activity}
           iconClassName="text-emerald-300"
+          badge={
+            runningCount > 0 ? (
+              <Badge tone="success" live>
+                Live
+              </Badge>
+            ) : (
+              <Badge tone="neutral" dot>
+                Idle
+              </Badge>
+            )
+          }
         />
       </li>
       <li>
@@ -111,6 +129,17 @@ export function StatCards({ state }: { state: SymphonyState }) {
           hint="queued for another attempt"
           icon={RotateCcw}
           iconClassName="text-amber-300"
+          badge={
+            retryingCount > 0 ? (
+              <Badge tone="warning" dot>
+                Queued
+              </Badge>
+            ) : (
+              <Badge tone="neutral" dot>
+                Clear
+              </Badge>
+            )
+          }
         />
       </li>
       <li>

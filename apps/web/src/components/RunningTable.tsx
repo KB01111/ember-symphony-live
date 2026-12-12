@@ -2,27 +2,67 @@ import { workspacePath as getWorkspacePath, type RunningEntry } from "../api/typ
 import { formatAbsoluteTime, formatRelativeTime } from "../lib/utils";
 import { Play } from "./icons";
 import { IssueIdentifier } from "./IssueIdentifier";
-import { Badge, stateBadgeVariant } from "./ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
+import { Badge, type BadgeTone } from "./ui/badge";
+import { Card, CardContent, CardHeader } from "./ui/card";
+import { EmptyState } from "./ui/empty-state";
+
+/**
+ * Map a tracker/orchestrator state name to an AffectUI badge tone.
+ * Case-insensitive substring matching so provider state names ("In
+ * Progress", "Human Review", "Blocked", …) get sensible colours.
+ */
+function stateBadgeTone(state: string | null | undefined): BadgeTone {
+  if (!state) return "neutral";
+  const s = state.trim().toLowerCase();
+  if (
+    s.includes("progress") ||
+    s.includes("running") ||
+    s.includes("active") ||
+    s.includes("review") ||
+    s.includes("doing")
+  ) {
+    return "success";
+  }
+  if (
+    s.includes("block") ||
+    s.includes("fail") ||
+    s.includes("error") ||
+    s.includes("stall")
+  ) {
+    return "danger";
+  }
+  if (
+    s.includes("retry") ||
+    s.includes("queue") ||
+    s.includes("wait") ||
+    s.includes("pending")
+  ) {
+    return "warning";
+  }
+  if (s.includes("done") || s.includes("closed") || s.includes("complete")) {
+    return "info";
+  }
+  return "neutral";
+}
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "./ui/table";
 
 function EmptyRunning() {
   return (
-    <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <span
-        aria-hidden="true"
-        className="inline-flex size-11 items-center justify-center rounded-full border border-line bg-zinc-900 text-zinc-400"
-      >
-        <Play className="size-5" />
-      </span>
-      <p className="text-sm font-medium text-zinc-200">No active runs</p>
-      <p className="max-w-md text-sm text-zinc-500">
-        No active runs. Label a GitHub issue{" "}
-        <code className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-xs text-zinc-300">
-          symphony
-        </code>{" "}
-        to dispatch work.
-      </p>
+    <div className="px-6 py-12">
+      <EmptyState
+        bare
+        icon={<Play aria-hidden="true" className="size-5" />}
+        title="No active runs"
+        text={
+          <>
+            Label a GitHub issue{" "}
+            <code className="rounded bg-zinc-800 px-1.5 py-0.5 font-mono text-xs text-zinc-300">
+              symphony
+            </code>{" "}
+            to dispatch work.
+          </>
+        }
+      />
     </div>
   );
 }
@@ -31,17 +71,19 @@ export function RunningTable({ running }: { running: RunningEntry[] }) {
   return (
     <section aria-labelledby="running-heading">
       <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <CardTitle id="running-heading">Running sessions</CardTitle>
-            <Badge variant={running.length > 0 ? "success" : "secondary"}>
+        <CardHeader
+          className="pb-3"
+          title={<span id="running-heading">Running sessions</span>}
+          description="Live coding-agent sessions, newest activity first."
+          action={
+            <Badge
+              tone={running.length > 0 ? "success" : "neutral"}
+              live={running.length > 0}
+            >
               {running.length} active
             </Badge>
-          </div>
-          <CardDescription>
-            Live coding-agent sessions, newest activity first.
-          </CardDescription>
-        </CardHeader>
+          }
+        />
         <CardContent className="px-0 pb-0">
           {running.length === 0 ? (
             <EmptyRunning />
@@ -83,7 +125,7 @@ export function RunningTable({ running }: { running: RunningEntry[] }) {
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         {state ? (
-                          <Badge variant={stateBadgeVariant(state)}>{state}</Badge>
+                          <Badge tone={stateBadgeTone(state)}>{state}</Badge>
                         ) : (
                           <span className="text-zinc-500">—</span>
                         )}

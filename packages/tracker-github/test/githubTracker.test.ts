@@ -117,6 +117,41 @@ describe("GitHubTrackerAdapter.fetchIssuesByStates", () => {
     expect(second?.dispatchable).toBe(false);
   });
 
+  it("isolates per-repo failures: partial results when one repo errors", async () => {
+    const logger = makeLogger();
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.includes("/repos/octo/broken/")) {
+        return jsonResponse({ message: "Issues are disabled" }, { status: 403 });
+      }
+      return jsonResponse([issueFixture()]);
+    });
+    const adapter = makeAdapter(fetchImpl, {
+      provider: { token: "test-token", repositories: ["octo/broken", "octo/widget"] },
+      logger,
+    });
+
+    const issues = await adapter.fetchIssuesByStates(["open"]);
+
+    expect(issues.map((issue) => issue.id)).toEqual(["octo/widget#1"]);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.stringContaining("Skipping repo octo/broken"),
+    );
+  });
+
+  it("rethrows when every repo fails", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      jsonResponse({ message: "boom" }, { status: 500 }),
+    );
+    const adapter = makeAdapter(fetchImpl, {
+      provider: { token: "test-token", repositories: ["octo/broken", "octo/widget"] },
+    });
+
+    await expect(adapter.fetchIssuesByStates(["open"])).rejects.toMatchObject({
+      code: "tracker_status",
+    });
+  });
+
   it("maps requested states case-insensitively and ignores unknown states", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () =>
       jsonResponse([issueFixture({ state: "closed" })]),

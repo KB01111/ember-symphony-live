@@ -5,17 +5,18 @@ import { AccessDeniedScreen, LoginScreen } from "./components/AuthScreens";
 import {
   AlertTriangle,
   Flame,
-  Loader2,
   LogOut,
   RefreshCw,
 } from "./components/icons";
 import { RetryingTable } from "./components/RetryingTable";
 import { RunningTable } from "./components/RunningTable";
 import { ConfigErrorBanner, StatCards } from "./components/StatCards";
+import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./components/ui/card";
+import { Card, CardContent, CardHeader } from "./components/ui/card";
+import { Loading, Skeleton } from "./components/ui/skeleton";
 import { useSymphonyState } from "./hooks/useSymphonyState";
-import { cn, formatAbsoluteTime, formatRelativeTime } from "./lib/utils";
+import { formatAbsoluteTime, formatRelativeTime } from "./lib/utils";
 
 function displayName(user: OperatorUser | null): string {
   if (!user) return "Operator";
@@ -77,11 +78,11 @@ function UserArea({
       <Button
         variant="ghost"
         size="sm"
+        icon={<LogOut aria-hidden="true" className="size-4" />}
         onClick={onLogout}
         disabled={loggingOut}
         aria-label="Log out"
       >
-        <LogOut aria-hidden="true" />
         <span className="hidden sm:inline">
           {loggingOut ? "Logging out…" : "Log out"}
         </span>
@@ -90,16 +91,93 @@ function UserArea({
   );
 }
 
+function SkeletonStatCard() {
+  return (
+    <Card aria-hidden="true">
+      <CardContent className="flex items-start justify-between gap-3 p-4">
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <Skeleton line width="42%" height={10} />
+          <Skeleton width="58%" height={28} radius={6} />
+          <Skeleton line width="72%" height={11} />
+        </div>
+        <Skeleton width={36} height={36} radius={8} />
+      </CardContent>
+    </Card>
+  );
+}
+
+function SkeletonTableCard({ rows }: { rows: number }) {
+  return (
+    <Card aria-hidden="true">
+      <CardContent className="space-y-3 px-4 py-4">
+        <Skeleton width="34%" height={14} />
+        <Skeleton width="58%" height={11} />
+        <div className="space-y-2.5 pt-2">
+          {Array.from({ length: rows }, (_, index) => (
+            <div key={index} className="flex items-center gap-3">
+              <Skeleton width={84} height={12} />
+              <div className="min-w-0 flex-1">
+                <Skeleton height={12} />
+              </div>
+              <Skeleton width={64} height={20} radius={999} />
+              <Skeleton width={72} height={12} />
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+/**
+ * First-fetch placeholder: the real shell (header, stat grid, table cards)
+ * filled with skeletons, so data lands into the layout instead of flashing
+ * an empty dashboard. Only shown while there is no data yet — a later poll
+ * error keeps the stale dashboard on screen with its banner.
+ */
 function LoadingScreen() {
   return (
-    <main
-      role="status"
-      aria-live="polite"
-      className="flex min-h-screen flex-col items-center justify-center gap-3 bg-zinc-950 px-4"
-    >
-      <Loader2 aria-hidden="true" className="size-6 animate-spin text-emerald-400" />
-      <p className="text-sm text-zinc-400">Loading Symphony state…</p>
-    </main>
+    <div className="min-h-screen bg-zinc-950">
+      <header className="sticky top-0 z-40 border-b border-line bg-zinc-950/85 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-3 px-4 sm:gap-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3" aria-hidden="true">
+            <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-panel-raised">
+              <Flame className="size-5 text-amber-400" />
+            </span>
+            <div className="min-w-0 space-y-1.5">
+              <p className="truncate text-[15px] leading-tight font-semibold tracking-tight text-zinc-50">
+                Ember Symphony
+              </p>
+              <p className="hidden text-xs leading-tight text-zinc-500 sm:block">
+                Operator console
+              </p>
+            </div>
+          </div>
+          <div className="ml-auto flex items-center gap-2 sm:gap-3" aria-hidden="true">
+            <Skeleton width={72} height={32} radius={10} />
+            <Skeleton width={32} height={32} radius="50%" />
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-[1440px] space-y-4 px-4 py-5 sm:px-6 sm:py-6">
+        <Loading label="Loading Symphony state" className="space-y-4">
+          <p className="sr-only">Loading Symphony state…</p>
+          <h2 className="sr-only">Runtime summary</h2>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            <SkeletonStatCard />
+            <SkeletonStatCard />
+            <SkeletonStatCard />
+            <SkeletonStatCard />
+            <SkeletonStatCard />
+          </div>
+          <div className="space-y-4">
+            <SkeletonTableCard rows={3} />
+            <SkeletonTableCard rows={2} />
+          </div>
+        </Loading>
+      </main>
+    </div>
   );
 }
 
@@ -113,19 +191,21 @@ function LoadErrorScreen({
   return (
     <main className="flex min-h-screen items-center justify-center bg-zinc-950 px-4 py-10">
       <Card className="w-full max-w-md border-red-500/30 text-center" role="alert">
-        <CardHeader className="items-center gap-3 px-8 pt-8">
-          <span
-            aria-hidden="true"
-            className="inline-flex size-12 items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10"
-          >
-            <AlertTriangle className="size-6 text-red-300" />
-          </span>
-          <CardTitle className="text-xl">Couldn&apos;t load Symphony state</CardTitle>
-          <CardDescription className="break-words">{message}</CardDescription>
-        </CardHeader>
+        <CardHeader
+          className="items-center gap-3 px-8 pt-8"
+          icon={
+            <span
+              aria-hidden="true"
+              className="inline-flex size-12 items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10"
+            >
+              <AlertTriangle className="size-6 text-red-300" />
+            </span>
+          }
+          title="Couldn't load Symphony state"
+          description={message}
+        />
         <CardContent className="flex flex-col gap-3 px-8 pb-8">
-          <Button onClick={onRetry}>
-            <RefreshCw aria-hidden="true" />
+          <Button icon={<RefreshCw aria-hidden="true" className="size-4" />} onClick={onRetry}>
             Retry now
           </Button>
           <p className="text-xs text-zinc-500">
@@ -200,7 +280,7 @@ export default function App() {
             </div>
           </div>
 
-          <p
+          <div
             className="ml-2 hidden items-center gap-2 text-xs font-medium md:flex"
             role="status"
             aria-label={
@@ -209,38 +289,31 @@ export default function App() {
                 : "Live — polling every 3 seconds"
             }
           >
-            <span className="relative flex size-2" aria-hidden="true">
-              {isStale ? (
-                <span className="relative inline-flex size-2 rounded-full bg-amber-400" />
-              ) : (
-                <>
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
-                  <span className="relative inline-flex size-2 rounded-full bg-emerald-400" />
-                </>
-              )}
-            </span>
-            <span className={isStale ? "text-amber-300" : "text-emerald-300"}>
-              {isStale ? "Stale" : "Live"}
-            </span>
+            {isStale ? (
+              <Badge tone="warning" dot>
+                Stale
+              </Badge>
+            ) : (
+              <Badge tone="success" live>
+                Live
+              </Badge>
+            )}
             {fetchedAt ? (
               <span className="font-normal text-zinc-500 tabular-nums">
                 updated {formatRelativeTime(fetchedAt.toISOString())}
               </span>
             ) : null}
-          </p>
+          </div>
 
           <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <Button
               variant="secondary"
               size="sm"
+              icon={<RefreshCw aria-hidden="true" className="size-4" />}
+              loading={isRefreshing}
               onClick={() => void refreshNow()}
-              disabled={isRefreshing}
               aria-label="Refresh Symphony state now"
             >
-              <RefreshCw
-                aria-hidden="true"
-                className={cn(isRefreshing && "animate-spin")}
-              />
               <span className="hidden sm:inline">
                 {isRefreshing ? "Refreshing…" : "Refresh"}
               </span>

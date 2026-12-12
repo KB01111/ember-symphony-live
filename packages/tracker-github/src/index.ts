@@ -431,46 +431,67 @@ export class GitHubTrackerAdapter implements TrackerAdapter {
         : await this.discoverRepositories();
 
     const issues: Issue[] = [];
+    let firstError: unknown = null;
+    let succeededRepos = 0;
     for (const state of mappedStates) {
       for (const repoRef of repos) {
-        const firstPage =
-          `${this.apiBaseUrl}/repos/${encodeURIComponent(repoRef.owner)}/` +
-          `${encodeURIComponent(repoRef.repo)}/issues?state=${state}` +
-          `&per_page=100&sort=created&direction=asc`;
-        let url: string | null = firstPage;
-        let page = 0;
-        while (url !== null) {
-          page += 1;
-          const { data, headers } = await this.getJson(url);
-          if (!Array.isArray(data)) {
-            throw new TrackerError(
-              "tracker_response",
-              `GitHub issues list response is not an array for ${url}`,
-            );
-          }
-          for (const item of data) {
-            if (isRecord(item) && "pull_request" in item) {
-              continue;
-            }
-            const normalized = normalizeIssue(item, repoRef);
-            if (!normalized.ok) {
-              this.logger.warn(
-                `Skipping malformed GitHub issue in ${repoRef.fullName}: ${normalized.reason}`,
+        try {
+          const firstPage =
+            `${this.apiBaseUrl}/repos/${encodeURIComponent(repoRef.owner)}/` +
+            `${encodeURIComponent(repoRef.repo)}/issues?state=${state}` +
+            `&per_page=100&sort=created&direction=asc`;
+          let url: string | null = firstPage;
+          let page = 0;
+          while (url !== null) {
+            page += 1;
+            const { data, headers } = await this.getJson(url);
+            if (!Array.isArray(data)) {
+              throw new TrackerError(
+                "tracker_response",
+                `GitHub issues list response is not an array for ${url}`,
               );
-              continue;
             }
-            issues.push(normalized.issue);
+            for (const item of data) {
+              if (isRecord(item) && "pull_request" in item) {
+                continue;
+              }
+              const normalized = normalizeIssue(item, repoRef);
+              if (!normalized.ok) {
+                this.logger.warn(
+                  `Skipping malformed GitHub issue in ${repoRef.fullName}: ${normalized.reason}`,
+                );
+                continue;
+              }
+              issues.push(normalized.issue);
+            }
+            const next = parseNextLink(getHeader(headers, "link"));
+            if (next !== null && page >= MAX_PAGES) {
+              throw new TrackerError(
+                "tracker_pagination",
+                `GitHub issues pagination exceeded ${MAX_PAGES} pages for ${firstPage}`,
+              );
+            }
+            url = next;
           }
-          const next = parseNextLink(getHeader(headers, "link"));
-          if (next !== null && page >= MAX_PAGES) {
-            throw new TrackerError(
-              "tracker_pagination",
-              `GitHub issues pagination exceeded ${MAX_PAGES} pages for ${firstPage}`,
-            );
+          succeededRepos += 1;
+        } catch (err) {
+          // Per-repo isolation (discovery mode spans every accessible repo):
+          // a repo with issues disabled, no access, or a transient failure
+          // must not block candidate fetch for all other repos. The error is
+          // rethrown below only when every repo failed.
+          if (firstError === null) {
+            firstError = err;
           }
-          url = next;
+          this.logger.warn(
+            `Skipping repo ${repoRef.fullName} in fetchIssuesByStates: ${
+              err instanceof Error ? err.message : String(err)
+            }`,
+          );
         }
       }
+    }
+    if (succeededRepos === 0 && firstError !== null) {
+      throw firstError;
     }
     return issues;
   }
