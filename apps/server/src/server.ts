@@ -550,6 +550,7 @@ export function createHttpApp(deps: ServerDeps): HttpHandler {
     res: ServerResponse,
     rootDir: string,
     relativePath: string,
+    cacheControl?: string,
   ): Promise<boolean> {
     const root = resolve(rootDir);
     const target = resolve(root, relativePath);
@@ -560,7 +561,14 @@ export function createHttpApp(deps: ServerDeps): HttpHandler {
     try {
       const body = await readFile(target);
       const type = CONTENT_TYPES[extname(target).toLowerCase()] ?? 'application/octet-stream';
-      res.writeHead(200, { 'Content-Type': type, 'Content-Length': body.byteLength });
+      const headers: Record<string, string> = {
+        'Content-Type': type,
+        'Content-Length': String(body.byteLength),
+      };
+      if (cacheControl) {
+        headers['Cache-Control'] = cacheControl;
+      }
+      res.writeHead(200, headers);
       res.end(body);
       return true;
     } catch {
@@ -574,7 +582,7 @@ export function createHttpApp(deps: ServerDeps): HttpHandler {
       return;
     }
     if (config.webDistDir) {
-      const served = await serveStaticFile(res, config.webDistDir, 'index.html');
+      const served = await serveStaticFile(res, config.webDistDir, 'index.html', 'no-cache');
       if (served) {
         return;
       }
@@ -659,12 +667,18 @@ export function createHttpApp(deps: ServerDeps): HttpHandler {
         }
         let relative: string;
         try {
-          relative = decodeURIComponent(path.slice('/assets/'.length));
+          // Keep the "assets/" prefix: Vite emits files under <dist>/assets/.
+          relative = decodeURIComponent(path.slice(1));
         } catch {
           sendError(res, 400, 'invalid_request', 'malformed asset path');
           return;
         }
-        const served = await serveStaticFile(res, config.webDistDir, relative);
+        const served = await serveStaticFile(
+          res,
+          config.webDistDir,
+          relative,
+          'public, max-age=31536000, immutable',
+        );
         if (!served) {
           sendError(res, 404, 'not_found', 'asset not found');
         }

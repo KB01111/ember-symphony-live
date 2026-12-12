@@ -3,6 +3,9 @@ import type { Server } from 'node:http';
 import { createHttpServer, type ServerConfig } from '../src/server.js';
 import { MemorySessionStore } from '../src/db.js';
 import { sha256Hex, type FetchImpl } from '../src/auth.js';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 // --- fakes ------------------------------------------------------------------
 
@@ -356,5 +359,30 @@ describe('logout', () => {
 
     const after = await fetch(`${baseUrl}/api/v1/state`, { headers: { Cookie: cookie } });
     expect(after.status).toBe(401);
+  });
+});
+
+describe('static assets', () => {
+  it('serves Vite assets from <dist>/assets/ and index.html with no-cache', async () => {
+    const dist = await mkdtemp(path.join(tmpdir(), 'symphony-webdist-'));
+    await mkdir(path.join(dist, 'assets'));
+    await writeFile(path.join(dist, 'index.html'), '<html><body>app</body></html>');
+    await writeFile(path.join(dist, 'assets', 'index-abc123.js'), 'console.log(1)');
+    await startApp({ webDistDir: dist });
+    const cookie = await loginAsAlice();
+
+    const js = await fetch(`${baseUrl}/assets/index-abc123.js`);
+    expect(js.status).toBe(200);
+    expect(js.headers.get('content-type')).toContain('javascript');
+    expect(js.headers.get('cache-control')).toContain('immutable');
+    expect(await js.text()).toBe('console.log(1)');
+
+    const root = await fetch(`${baseUrl}/`, { headers: { Cookie: cookie } });
+    expect(root.status).toBe(200);
+    expect(root.headers.get('cache-control')).toBe('no-cache');
+    expect(await root.text()).toContain('<body>app</body>');
+
+    const missing = await fetch(`${baseUrl}/assets/nope.js`);
+    expect(missing.status).toBe(404);
   });
 });
