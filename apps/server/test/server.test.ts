@@ -385,4 +385,36 @@ describe('static assets', () => {
     const missing = await fetch(`${baseUrl}/assets/nope.js`);
     expect(missing.status).toBe(404);
   });
+
+  it('serves index.html with no-cache for authenticated SPA deep links', async () => {
+    const dist = await mkdtemp(path.join(tmpdir(), 'symphony-webdist-'));
+    await writeFile(path.join(dist, 'index.html'), '<html><body>app</body></html>');
+    await startApp({ webDistDir: dist });
+    const cookie = await loginAsAlice();
+
+    for (const route of ['/runs', '/runs/MT-1', '/insights']) {
+      const response = await fetch(`${baseUrl}${route}`, { headers: { Cookie: cookie } });
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toContain('text/html');
+      expect(response.headers.get('cache-control')).toBe('no-cache');
+      expect(await response.text()).toContain('<body>app</body>');
+    }
+  });
+
+  it('redirects unauthenticated SPA deep links to /auth/login', async () => {
+    await startApp();
+    const response = await fetch(`${baseUrl}/runs`, { redirect: 'manual' });
+    expect(response.status).toBe(302);
+    expect(response.headers.get('location')).toBe('/auth/login');
+  });
+
+  it('returns 404 JSON (not HTML) for /favicon.ico', async () => {
+    await startApp();
+    const cookie = await loginAsAlice();
+    const response = await fetch(`${baseUrl}/favicon.ico`, { headers: { Cookie: cookie } });
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).toContain('application/json');
+    const body = await jsonBody(response);
+    expect(body.error.code).toBe('not_found');
+  });
 });

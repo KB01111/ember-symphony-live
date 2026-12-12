@@ -1,3 +1,4 @@
+import { normalizeState } from "./normalize";
 import type { RefreshResponse, SymphonyState } from "./types";
 
 /**
@@ -34,15 +35,6 @@ async function readError(res: Response): Promise<ApiError> {
   return new ApiError(res.status, message, code);
 }
 
-function toState(body: unknown): SymphonyState {
-  const raw = (body ?? {}) as Partial<SymphonyState>;
-  return {
-    ...raw,
-    running: Array.isArray(raw.running) ? raw.running : [],
-    retrying: Array.isArray(raw.retrying) ? raw.retrying : [],
-  };
-}
-
 /** GET /api/v1/state — throws ApiError (401/403 included) on non-2xx. */
 export async function fetchState(
   signal?: AbortSignal,
@@ -53,7 +45,7 @@ export async function fetchState(
     signal,
   });
   if (!res.ok) throw await readError(res);
-  return toState(await res.json());
+  return normalizeState(await res.json());
 }
 
 /** POST /api/v1/refresh — queue an immediate poll + reconciliation cycle. */

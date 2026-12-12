@@ -15,27 +15,37 @@ export interface TokenUsage {
 }
 
 export interface RunningEntry {
-  issue_id: string;
+  issue_id?: string | null;
+  /** Canonical identifier after normalization (server sends `identifier`). */
   issue_identifier: string;
+  /** Server spelling, tolerated on input before normalization. */
+  identifier?: string | null;
   issue_url?: string | null;
   /** Alias tolerated for servers that send `url` instead of `issue_url`. */
   url?: string | null;
   title?: string | null;
   state?: string | null;
   session_id?: string | null;
+  thread_id?: string | null;
+  turn_id?: string | null;
   turn_count?: number;
   last_event?: string | null;
   last_message?: string | null;
   started_at?: string | null;
   last_event_at?: string | null;
+  /** Server spelling, tolerated on input before normalization. */
+  last_codex_event_at?: string | null;
   tokens?: TokenUsage | null;
   workspace_path?: string | null;
   workspace?: { path?: string | null } | string | null;
 }
 
 export interface RetryingEntry {
-  issue_id?: string;
+  issue_id?: string | null;
+  /** Canonical identifier after normalization (server sends `identifier`). */
   issue_identifier: string;
+  /** Server spelling, tolerated on input before normalization. */
+  identifier?: string | null;
   issue_url?: string | null;
   /** Alias tolerated for servers that send `url` instead of `issue_url`. */
   url?: string | null;
@@ -77,6 +87,8 @@ export type ConfigError =
 
 export interface SymphonyState {
   generated_at?: string;
+  /** Last orchestrator tick, when the server reports it. */
+  last_tick_at?: string | null;
   counts?: StateCounts;
   running: RunningEntry[];
   retrying: RetryingEntry[];

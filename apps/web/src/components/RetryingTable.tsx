@@ -26,12 +26,20 @@ function EmptyRetrying() {
   );
 }
 
-export function RetryingTable({ retrying }: { retrying: RetryingEntry[] }) {
+export function RetryingTable({
+  retrying,
+  detailHref,
+}: {
+  retrying: RetryingEntry[];
+  /** When provided, identifiers link to the internal run detail page. */
+  detailHref?: (identifier: string) => string;
+}) {
   return (
     <section aria-labelledby="retrying-heading">
       <Card>
         <CardHeader
           className="pb-3"
+          titleAs="h2"
           title={<span id="retrying-heading">Retrying</span>}
           description="Runs scheduled for another attempt after backoff."
           action={
@@ -67,7 +75,14 @@ export function RetryingTable({ retrying }: { retrying: RetryingEntry[] }) {
                       key={entry.issue_id || entry.issue_identifier}
                     >
                       <TableCell className="whitespace-nowrap">
-                        <IssueIdentifier entry={entry} />
+                        <IssueIdentifier
+                          entry={entry}
+                          detailHref={
+                            detailHref && entry.issue_identifier
+                              ? detailHref(entry.issue_identifier)
+                              : undefined
+                          }
+                        />
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         {entry.attempt != null ? (

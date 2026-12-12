@@ -11,7 +11,7 @@ import { EmptyState } from "./ui/empty-state";
  * Case-insensitive substring matching so provider state names ("In
  * Progress", "Human Review", "Blocked", …) get sensible colours.
  */
-function stateBadgeTone(state: string | null | undefined): BadgeTone {
+export function stateBadgeTone(state: string | null | undefined): BadgeTone {
   if (!state) return "neutral";
   const s = state.trim().toLowerCase();
   if (
@@ -67,12 +67,20 @@ function EmptyRunning() {
   );
 }
 
-export function RunningTable({ running }: { running: RunningEntry[] }) {
+export function RunningTable({
+  running,
+  detailHref,
+}: {
+  running: RunningEntry[];
+  /** When provided, identifiers link to the internal run detail page. */
+  detailHref?: (identifier: string) => string;
+}) {
   return (
     <section aria-labelledby="running-heading">
       <Card>
         <CardHeader
           className="pb-3"
+          titleAs="h2"
           title={<span id="running-heading">Running sessions</span>}
           description="Live coding-agent sessions, newest activity first."
           action={
@@ -111,9 +119,16 @@ export function RunningTable({ running }: { running: RunningEntry[] }) {
                   const workspace = getWorkspacePath(entry);
                   const state = entry.state?.trim();
                   return (
-                    <TableRow key={entry.issue_id || entry.issue_identifier}>
+                    <TableRow key={entry.issue_id || entry.issue_identifier || entry.session_id}>
                       <TableCell className="whitespace-nowrap">
-                        <IssueIdentifier entry={entry} />
+                        <IssueIdentifier
+                          entry={entry}
+                          detailHref={
+                            detailHref && entry.issue_identifier
+                              ? detailHref(entry.issue_identifier)
+                              : undefined
+                          }
+                        />
                       </TableCell>
                       <TableCell className="max-w-[280px]">
                         <span
