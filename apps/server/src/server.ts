@@ -576,6 +576,18 @@ export function createHttpApp(deps: ServerDeps): HttpHandler {
     }
   }
 
+  function isSpaFallbackPath(path: string): boolean {
+    if (path === '/' || /^\/(?:api|auth|assets)(?:\/|$)/.test(path)) {
+      return false;
+    }
+    // Match the client router's single identifier segment and optional trailing slash.
+    if (/^\/runs\/[^/]+\/?$/.test(path)) {
+      return true;
+    }
+    const lastSegment = path.slice(path.lastIndexOf('/') + 1);
+    return !lastSegment.includes('.');
+  }
+
   async function handleRoot(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if ((await sessionUserId(req)) === null) {
       sendRedirect(res, '/auth/login');
@@ -747,6 +759,18 @@ export function createHttpApp(deps: ServerDeps): HttpHandler {
           return;
         }
         sendError(res, 404, 'issue_not_found', `unknown issue identifier: ${identifier}`);
+        return;
+      }
+
+      // SPA fallback for client-side routes (e.g. /runs/MT-1).
+      // WARNING: this MUST stay after the /healthz, /auth/*, /, /assets/*
+      // and /api/v1/* branches above — that placement is the safety
+      // mechanism. Auth is handled by handleRoot's session check
+      // (unauthenticated requests get a 302 to /auth/login). Do not move
+      // this above those branches, or /api and /assets requests could
+      // incorrectly fall through to the SPA shell.
+      if (method === 'GET' && isSpaFallbackPath(path)) {
+        await handleRoot(req, res);
         return;
       }
 

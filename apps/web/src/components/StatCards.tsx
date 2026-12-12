@@ -149,7 +149,7 @@ export function StatCards({ state }: { state: SymphonyState }) {
           hint={tokenHint}
           ariaLabel={`${formatNumber(totals?.total_tokens)} total tokens`}
           icon={Zap}
-          iconClassName="text-sky-300"
+          iconClassName="text-zinc-300"
         />
       </li>
       <li>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, fetchState, refreshState } from "../api/client";
 import type { SymphonyState } from "../api/types";
 
@@ -31,16 +31,27 @@ export function useSymphonyState(): SymphonyStateHook {
   const [error, setError] = useState<string | null>(null);
   const [fetchedAt, setFetchedAt] = useState<Date | null>(null);
 
+  const nextRequestId = useRef(0);
+  const latestSettledRequestId = useRef(0);
+
   const load = useCallback(async (signal?: AbortSignal): Promise<void> => {
+    const requestId = ++nextRequestId.current;
+    // Only publish results in request order, even if polls and refreshes overlap.
+    function acceptResult(): boolean {
+      if (signal?.aborted || requestId <= latestSettledRequestId.current) return false;
+      latestSettledRequestId.current = requestId;
+      return true;
+    }
+
     try {
       const state = await fetchState(signal);
-      if (signal?.aborted) return;
+      if (!acceptResult()) return;
       setData(state);
       setAuthStatus("authenticated");
       setError(null);
       setFetchedAt(new Date());
     } catch (err) {
-      if (signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) {
+      if ((err instanceof DOMException && err.name === "AbortError") || !acceptResult()) {
         return;
       }
       if (err instanceof ApiError && err.status === 401) {
