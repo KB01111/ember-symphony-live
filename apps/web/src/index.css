@@ -30,6 +30,7 @@ body {
 
 ::selection {
   background: rgb(16 185 129 / 0.35);
+  color: #ecfdf5;
 }
 
 /* Slim, unobtrusive scrollbars for dense operator tables. */
@@ -42,7 +43,7 @@ body {
   height: 8px;
 }
 *::-webkit-scrollbar-thumb {
-  background: #3f3f46;
+  background: #3a3a42;
   border-radius: 9999px;
 }
 *::-webkit-scrollbar-track {
