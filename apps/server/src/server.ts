@@ -577,8 +577,12 @@ export function createHttpApp(deps: ServerDeps): HttpHandler {
   }
 
   function isSpaFallbackPath(path: string): boolean {
-    if (path === '/') {
+    if (path === '/' || /^\/(?:api|auth|assets)(?:\/|$)/.test(path)) {
       return false;
+    }
+    // Match the client router's single identifier segment and optional trailing slash.
+    if (/^\/runs\/[^/]+\/?$/.test(path)) {
+      return true;
     }
     const lastSegment = path.slice(path.lastIndexOf('/') + 1);
     return !lastSegment.includes('.');

@@ -50,7 +50,7 @@ describe("computeInsights", () => {
           last_event_at: "2026-02-24T20:15:00Z",
         },
         {
-          // No turn_count: excluded from mean/max.
+          // No turn_count or event: excluded from mean/max, stalled since start.
           issue_identifier: "COMP-3",
           started_at: "2026-02-24T19:45:30Z",
           last_event_at: null,
@@ -59,7 +59,7 @@ describe("computeInsights", () => {
           // Exactly 60s before NOW is not >60s -> not stalled.
           issue_identifier: "COMP-4",
           started_at: "2026-02-24T20:00:30Z",
-          last_event_at: "2026-02-24T20:14:30Z",
+          last_codex_event_at: "2026-02-24T20:14:30Z",
         },
       ],
       retrying: [
@@ -91,7 +91,7 @@ describe("computeInsights", () => {
         startedAt: "2026-02-24T18:15:30Z",
       },
       mostRetried: { identifier: "COMP-9", attempt: 5 },
-      stalledCount: 1,
+      stalledCount: 2,
       rateLimitSummary: "primary: 42% used",
     });
   });

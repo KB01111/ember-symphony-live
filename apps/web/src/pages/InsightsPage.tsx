@@ -103,7 +103,7 @@ export function computeInsights(state: SymphonyState, now: Date): InsightsSummar
   let stalledCount = 0;
   for (const entry of state.running) {
     // `last_codex_event_at` is the pre-normalization spelling of the same field.
-    const parsed = parseTimestamp(entry.last_event_at ?? entry.last_codex_event_at ?? null);
+    const parsed = parseTimestamp(entry.last_event_at ?? entry.last_codex_event_at ?? entry.started_at);
     if (parsed && now.getTime() - parsed.getTime() > 60_000) {
       stalledCount += 1;
     }
@@ -288,7 +288,7 @@ export function InsightsPage({ state }: { state: SymphonyState }) {
                   "—"
                 )}
               </MetricRow>
-              <MetricRow term="Possibly stalled (>60s since last event)">
+              <MetricRow term="Possibly stalled (>60s since last event or run start)">
                 {formatNumber(summary.stalledCount)}
               </MetricRow>
             </dl>

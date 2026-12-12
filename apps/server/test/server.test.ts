@@ -392,7 +392,7 @@ describe('static assets', () => {
     await startApp({ webDistDir: dist });
     const cookie = await loginAsAlice();
 
-    for (const route of ['/runs', '/runs/MT-1', '/insights']) {
+    for (const route of ['/runs', '/runs/MT-1', '/runs/MT-1.2', '/runs/MT-1.2/', '/insights']) {
       const response = await fetch(`${baseUrl}${route}`, { headers: { Cookie: cookie } });
       expect(response.status).toBe(200);
       expect(response.headers.get('content-type')).toContain('text/html');
@@ -403,15 +403,20 @@ describe('static assets', () => {
 
   it('redirects unauthenticated SPA deep links to /auth/login', async () => {
     await startApp();
-    const response = await fetch(`${baseUrl}/runs`, { redirect: 'manual' });
-    expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('/auth/login');
+    for (const route of ['/runs', '/runs/MT-1.2']) {
+      const response = await fetch(`${baseUrl}${route}`, { redirect: 'manual' });
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe('/auth/login');
+    }
   });
 
-  it('returns 404 JSON (not HTML) for /favicon.ico', async () => {
+  it.each([
+    '/favicon.ico', '/runs/nested/missing.js',
+    '/api', '/api/unknown', '/auth', '/auth/unknown', '/assets', '/assets/unknown',
+  ])('returns 404 JSON for %s', async (route) => {
     await startApp();
     const cookie = await loginAsAlice();
-    const response = await fetch(`${baseUrl}/favicon.ico`, { headers: { Cookie: cookie } });
+    const response = await fetch(`${baseUrl}${route}`, { headers: { Cookie: cookie } });
     expect(response.status).toBe(404);
     expect(response.headers.get('content-type')).toContain('application/json');
     const body = await jsonBody(response);
