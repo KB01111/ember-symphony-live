@@ -49,6 +49,8 @@ export interface ServerConfig {
   sessionSecret?: string;
   secureCookies: boolean;
   webDistDir: string | null;
+  /** Canonical public origin (e.g. https://symphony.example.com). Wins over header derivation. */
+  publicBaseUrl?: string | null;
 }
 
 export interface ServerDeps {
@@ -323,9 +325,24 @@ function firstForwarded(value: string | string[] | undefined): string | undefine
   return raw?.split(',')[0]?.trim() || undefined;
 }
 
-function requestOrigin(req: IncomingMessage, url: URL): string {
+function cfVisitorScheme(req: IncomingMessage): string | undefined {
+  const raw = req.headers['cf-visitor'];
+  if (!raw) return undefined;
+  try {
+    const parsed = JSON.parse(Array.isArray(raw) ? raw[0] : raw) as { scheme?: string };
+    return parsed.scheme || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function requestOrigin(req: IncomingMessage, url: URL, publicBaseUrl?: string | null): string {
+  if (publicBaseUrl) {
+    return publicBaseUrl.replace(/\/+$/, '');
+  }
   const proto =
     firstForwarded(req.headers['x-forwarded-proto']) ??
+    cfVisitorScheme(req) ??
     ((req.socket as { encrypted?: boolean } | undefined)?.encrypted ? 'https' : 'http');
   const host = firstForwarded(req.headers['x-forwarded-host']) ?? req.headers.host ?? url.host;
   return `${proto}://${host}`;
@@ -418,7 +435,7 @@ export function createHttpApp(deps: ServerDeps): HttpHandler {
     }
     const state = generateState();
     const { verifier, challenge } = createPkcePair();
-    const redirectUri = `${requestOrigin(req, url)}/auth/callback`;
+    const redirectUri = `${requestOrigin(req, url, config.publicBaseUrl)}/auth/callback`;
     const authorizeUrl = buildAuthorizeUrl({
       clientId: config.clientId,
       state,
@@ -467,7 +484,7 @@ export function createHttpApp(deps: ServerDeps): HttpHandler {
           clientSecret: config.clientSecret,
           code,
           codeVerifier: verifier,
-          redirectUri: `${requestOrigin(req, url)}/auth/callback`,
+          redirectUri: `${requestOrigin(req, url, config.publicBaseUrl)}/auth/callback`,
         },
         fetchImpl,
       );

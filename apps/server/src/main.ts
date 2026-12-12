@@ -234,6 +234,7 @@ const program = Effect.scoped(
         sessionSecret: process.env.SESSION_SECRET ?? '',
         secureCookies: parseBooleanEnv(process.env.SECURE_COOKIES, () => process.env.NODE_ENV === 'production'),
         webDistDir: process.env.WEB_DIST_DIR ?? null,
+        publicBaseUrl: process.env.PUBLIC_BASE_URL ?? null,
       },
     });
 
